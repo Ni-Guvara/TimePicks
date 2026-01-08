@@ -6,9 +6,19 @@ allprojects {
 }
 
 rootProject.buildDir = "../build"
+
+// 定义 Flutter 编译版本（供插件使用）
+ext {
+    flutterCompileSdkVersion = 34
+    flutterMinSdkVersion = 21
+    flutterTargetSdkVersion = 34
+    flutterNdkVersion = "25.1.8937393"
+}
+
 subprojects {
     project.buildDir = "${rootProject.buildDir}/${project.name}"
 }
+
 subprojects {
     project.evaluationDependsOn(":app")
 }

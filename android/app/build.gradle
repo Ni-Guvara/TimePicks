@@ -23,10 +23,16 @@ if (flutterVersionName == null) {
     flutterVersionName = "1.0"
 }
 
+// 定义 Flutter 的编译版本
+def flutterCompileSdkVersion = 34
+def flutterMinSdkVersion = 21
+def flutterTargetSdkVersion = 34
+def flutterNdkVersion = "25.1.8937393"
+
 android {
     namespace = "com.example.readcore"
-    compileSdk = flutter.compileSdkVersion
-    ndkVersion = flutter.ndkVersion
+    compileSdk = rootProject.ext.flutterCompileSdkVersion
+    ndkVersion = rootProject.ext.flutterNdkVersion
 
     compileOptions {
         sourceCompatibility = JavaVersion.VERSION_1_8
@@ -38,8 +44,8 @@ android {
         applicationId = "com.example.readcore"
         // You can update the following values to match your application needs.
         // For more information, see: https://docs.flutter.dev/deployment/android#reviewing-the-gradle-build-configuration.
-        minSdk = flutter.minSdkVersion
-        targetSdk = flutter.targetSdkVersion
+        minSdk = rootProject.ext.flutterMinSdkVersion
+        targetSdk = rootProject.ext.flutterTargetSdkVersion
         versionCode = flutterVersionCode.toInteger()
         versionName = flutterVersionName
     }
