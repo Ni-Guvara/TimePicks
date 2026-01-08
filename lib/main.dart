@@ -1,7 +1,8 @@
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 import 'services/record_service.dart';
-import 'screens/home_screen.dart';
+import 'screens/capture_screen.dart';
+import 'theme/app_theme.dart';
 import 'package:permission_handler/permission_handler.dart';
 
 void main() async {
@@ -29,14 +30,8 @@ class MyApp extends StatelessWidget {
       ],
       child: MaterialApp(
         title: 'ReadCore - 语音转文字随记',
-        theme: ThemeData(
-          colorScheme: ColorScheme.fromSeed(
-            seedColor: Colors.blue,
-            brightness: Brightness.light,
-          ),
-          useMaterial3: true,
-        ),
-        home: const HomeScreen(),
+        theme: AppTheme.lightTheme,
+        home: const CaptureScreen(),
       ),
     );
   }

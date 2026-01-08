@@ -146,7 +146,9 @@ class _RecordingScreenState extends State<RecordingScreen> {
 
               // 状态文本
               Text(
-                _statusMessage.isEmpty ? '按下麦克风按钮开始录音' : _statusMessage,
+                _statusMessage.isEmpty
+                    ? (_isRecording ? '正在录音中...' : '按住按钮开始录音')
+                    : _statusMessage,
                 style: Theme.of(context).textTheme.headlineSmall,
                 textAlign: TextAlign.center,
               ),
@@ -205,44 +207,36 @@ class _RecordingScreenState extends State<RecordingScreen> {
                 padding: const EdgeInsets.all(32.0),
                 child: Column(
                   children: [
-                    if (!_isRecording && !_isProcessing)
-                      ElevatedButton(
-                        onPressed: _startRecording,
-                        style: ElevatedButton.styleFrom(
-                          backgroundColor: Colors.blue,
-                          foregroundColor: Colors.white,
-                          padding: const EdgeInsets.symmetric(
-                            horizontal: 48,
-                            vertical: 16,
-                          ),
-                          shape: RoundedRectangleBorder(
-                            borderRadius: BorderRadius.circular(12),
-                          ),
+                    GestureDetector(
+                      onLongPressStart: (_) {
+                        if (!_isRecording && !_isProcessing) {
+                          _startRecording();
+                        }
+                      },
+                      onLongPressEnd: (_) {
+                        if (_isRecording && !_isProcessing) {
+                          _stopRecording();
+                        }
+                      },
+                      child: Container(
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: 48,
+                          vertical: 16,
                         ),
-                        child: const Text(
-                          '开始录音',
-                          style: TextStyle(fontSize: 16),
+                        decoration: BoxDecoration(
+                          color: _isRecording ? Colors.red : Colors.blue,
+                          borderRadius: BorderRadius.circular(12),
+                        ),
+                        child: Text(
+                          _isRecording ? '松开停止' : '按住录音',
+                          style: const TextStyle(
+                            fontSize: 16,
+                            color: Colors.white,
+                            fontWeight: FontWeight.bold,
+                          ),
                         ),
                       ),
-                    if (_isRecording)
-                      ElevatedButton(
-                        onPressed: _isProcessing ? null : _stopRecording,
-                        style: ElevatedButton.styleFrom(
-                          backgroundColor: Colors.red,
-                          foregroundColor: Colors.white,
-                          padding: const EdgeInsets.symmetric(
-                            horizontal: 48,
-                            vertical: 16,
-                          ),
-                          shape: RoundedRectangleBorder(
-                            borderRadius: BorderRadius.circular(12),
-                          ),
-                        ),
-                        child: const Text(
-                          '结束录音',
-                          style: TextStyle(fontSize: 16),
-                        ),
-                      ),
+                    ),
                     if (_isProcessing)
                       const Padding(
                         padding: EdgeInsets.symmetric(vertical: 16),
