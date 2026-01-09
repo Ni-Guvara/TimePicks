@@ -8,7 +8,13 @@ import 'package:permission_handler/permission_handler.dart';
 void main() async {
   WidgetsFlutterBinding.ensureInitialized();
   final recordService = RecordService();
-  await recordService.initialize();
+
+  // 初始化百度语音服务
+  await recordService.initialize(
+    apiKey: 'FL4yBBOfRzEc9iGjlyRtFvVe',
+    secretKey: 'ScvfWZBWx8oOlRWmlGQvNMhiG0xpFjcC',
+  );
+
   // 请求麦克风权限
   await Permission.microphone.request();
   runApp(MyApp(recordService: recordService));

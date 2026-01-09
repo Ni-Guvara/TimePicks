@@ -38,8 +38,8 @@ dependencies:
   # Audio Recording
   record: ^4.4.4
   
-  # Speech to Text (更新到最新兼容版本)
-  speech_to_text: ^6.6.0
+  # HTTP Request (用于百度语音API)
+  http: ^1.1.0
 
   # Local Storage
   sqflite: ^2.3.0

@@ -17,6 +17,7 @@ class _RecordingScreenState extends State<RecordingScreen> {
   DateTime? _recordingStartTime;
   String _recordedText = '';
   String _statusMessage = '';
+  static const int _maxRecordingDuration = 60; // 最大录音时长60秒
 
   @override
   void initState() {
@@ -73,14 +74,27 @@ class _RecordingScreenState extends State<RecordingScreen> {
           }
         }
       } else {
-        _showErrorMessage('语音识别失败或无音频输入');
+        debugPrint('[RecordingScreen] 语音识别返回空值');
+        _showErrorMessage(
+            '语音识别失败或无音频输入\n\n诊断:\n1. 检查麦克风权限\n2. 说话是否足够清晰\n3. 虚拟机可能不支持STT');
         setState(() => _isRecording = false);
       }
     } catch (e) {
+      debugPrint('[RecordingScreen] 停止录音异常: $e');
       _showErrorMessage('停止录音失败: $e');
       setState(() => _isRecording = false);
     } finally {
       setState(() => _isProcessing = false);
+    }
+  }
+
+  Future<void> _autoStopRecording() async {
+    // 当到达60秒时自动停止
+    if (_isRecording && _recordingStartTime != null) {
+      final elapsed = DateTime.now().difference(_recordingStartTime!).inSeconds;
+      if (elapsed >= _maxRecordingDuration) {
+        await _stopRecording();
+      }
     }
   }
 
@@ -122,6 +136,8 @@ class _RecordingScreenState extends State<RecordingScreen> {
               ) ??
               false;
           if (confirmed && context.mounted) {
+            // 取消录音和语音识别
+            _recordService.cancelRecording();
             Navigator.pop(context);
           }
         }
@@ -136,12 +152,57 @@ class _RecordingScreenState extends State<RecordingScreen> {
           child: Column(
             mainAxisAlignment: MainAxisAlignment.center,
             children: [
-              // 麦克风图标
-              Icon(
-                Icons.mic,
-                size: 120,
-                color: _isRecording ? Colors.red : Colors.blue,
-              ),
+              // 麦克风圆形进度指示器
+              if (_isRecording && _recordingStartTime != null)
+                StreamBuilder<int>(
+                  stream: _timerStream(),
+                  builder: (context, snapshot) {
+                    final elapsed = snapshot.data ?? 0;
+                    final progress =
+                        (elapsed / _maxRecordingDuration).clamp(0.0, 1.0);
+
+                    // 检查是否需要自动停止
+                    if (elapsed >= _maxRecordingDuration && _isRecording) {
+                      Future.microtask(() => _autoStopRecording());
+                    }
+
+                    return Stack(
+                      alignment: Alignment.center,
+                      children: [
+                        // 绿色进度圆
+                        SizedBox(
+                          width: 180,
+                          height: 180,
+                          child: CircularProgressIndicator(
+                            value: progress,
+                            strokeWidth: 8,
+                            valueColor: AlwaysStoppedAnimation<Color>(
+                              Color.lerp(
+                                Colors.green,
+                                Colors.red,
+                                progress,
+                              )!,
+                            ),
+                            backgroundColor: Colors.grey[300],
+                          ),
+                        ),
+                        // 麦克风图标
+                        Icon(
+                          Icons.mic,
+                          size: 100,
+                          color: _isRecording ? Colors.red : Colors.blue,
+                        ),
+                      ],
+                    );
+                  },
+                )
+              else
+                // 未录音时的麦克风图标
+                Icon(
+                  Icons.mic,
+                  size: 120,
+                  color: _isRecording ? Colors.red : Colors.blue,
+                ),
               const SizedBox(height: 32),
 
               // 状态文本
@@ -160,14 +221,30 @@ class _RecordingScreenState extends State<RecordingScreen> {
                   stream: _timerStream(),
                   builder: (context, snapshot) {
                     final elapsed = snapshot.data ?? 0;
+                    final remaining = _maxRecordingDuration - elapsed;
                     final duration = Duration(seconds: elapsed);
-                    return Text(
-                      AudioUtils.formatDuration(duration.inSeconds.toDouble()),
-                      style:
-                          Theme.of(context).textTheme.headlineSmall?.copyWith(
+                    return Column(
+                      children: [
+                        Text(
+                          AudioUtils.formatDuration(
+                              duration.inSeconds.toDouble()),
+                          style: Theme.of(context)
+                              .textTheme
+                              .headlineSmall
+                              ?.copyWith(
                                 color: Colors.red,
                                 fontWeight: FontWeight.bold,
                               ),
+                        ),
+                        const SizedBox(height: 8),
+                        Text(
+                          '还可录音 ${remaining}s',
+                          style:
+                              Theme.of(context).textTheme.bodySmall?.copyWith(
+                                    color: Colors.orange,
+                                  ),
+                        ),
+                      ],
                     );
                   },
                 ),
