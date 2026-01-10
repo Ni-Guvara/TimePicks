@@ -1,5 +1,7 @@
 import 'package:flutter/material.dart';
 import '../theme/app_theme.dart';
+import '../services/record_service.dart';
+import 'statistics_screen.dart';
 
 class SettingsScreen extends StatefulWidget {
   const SettingsScreen({super.key});
@@ -10,8 +12,23 @@ class SettingsScreen extends StatefulWidget {
 
 class _SettingsScreenState extends State<SettingsScreen> {
   bool _autoTranscribe = true;
-  String _selectedLanguage = '简体中文';
+  String _selectedLanguage = 'auto'; // 'auto', 'zh_CN', 'en_US'
   final String _appVersion = '1.0.0';
+  final _recordService = RecordService();
+
+  // 语言显示名称映射
+  final Map<String, String> _languageNames = {
+    'auto': '自动检测 (中英混合)',
+    'zh_CN': '简体中文',
+    'en_US': 'English',
+  };
+
+  @override
+  void initState() {
+    super.initState();
+    // 获取当前语言设置
+    _selectedLanguage = _recordService.recognitionLanguage;
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -25,12 +42,12 @@ class _SettingsScreenState extends State<SettingsScreen> {
       body: ListView(
         children: [
           // 识别语言
-          _buildSectionTitle('识别语言'),
+          _buildSectionTitle('语音识别设置'),
           _buildSettingItem(
             icon: Icons.language,
             title: '识别语言',
             trailing: Text(
-              _selectedLanguage,
+              _languageNames[_selectedLanguage] ?? _selectedLanguage,
               style: Theme.of(context)
                   .textTheme
                   .bodyMedium
@@ -56,6 +73,19 @@ class _SettingsScreenState extends State<SettingsScreen> {
 
           // 数据管理
           _buildSectionTitle('数据管理'),
+          _buildSettingItem(
+            icon: Icons.bar_chart,
+            title: '统计信息',
+            subtitle: '查看记录统计数据',
+            onTap: () {
+              Navigator.push(
+                context,
+                MaterialPageRoute(
+                  builder: (context) => const StatisticsScreen(),
+                ),
+              );
+            },
+          ),
           _buildSettingItem(
             icon: Icons.download,
             title: '导出数据',
@@ -147,20 +177,32 @@ class _SettingsScreenState extends State<SettingsScreen> {
     showDialog(
       context: context,
       builder: (context) => AlertDialog(
-        title: const Text('选择语言'),
+        title: const Text('选择语音识别语言'),
         content: SizedBox(
           width: double.maxFinite,
           child: ListView(
             shrinkWrap: true,
-            children: ['简体中文', '繁体中文', 'English', '日本語'].map((lang) {
+            children: _languageNames.entries.map((entry) {
               return RadioListTile<String>(
-                title: Text(lang),
-                value: lang,
+                title: Text(entry.value),
+                subtitle: entry.key == 'auto'
+                    ? const Text('推荐: 支持中英混合识别')
+                    : entry.key == 'zh_CN'
+                        ? const Text('仅识别中文')
+                        : const Text('仅识别英文'),
+                value: entry.key,
                 groupValue: _selectedLanguage,
                 onChanged: (value) {
-                  setState(() => _selectedLanguage = value ?? '简体中文');
-                  Navigator.pop(context);
-                  _showSnackBar('已切换至 $_selectedLanguage');
+                  if (value != null) {
+                    setState(() {
+                      _selectedLanguage = value;
+                      _recordService.setRecognitionLanguage(value);
+                    });
+                    Navigator.pop(context);
+                    _showSnackBar(
+                      '已切换语言识别至: ${_languageNames[value]}',
+                    );
+                  }
                 },
               );
             }).toList(),

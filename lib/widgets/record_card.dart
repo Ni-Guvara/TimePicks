@@ -33,13 +33,22 @@ class _RecordCardState extends State<RecordCard> {
   @override
   Widget build(BuildContext context) {
     // 生成自动标题（如果没有）
-    final title = widget.record.text.isNotEmpty
-        ? widget.record.text.split('\n').first.split('。').first.substring(
-            0,
-            widget.record.text.length > 20
-                ? 20
-                : widget.record.text.length)
-        : '无标题';
+    String title;
+    if (widget.record.text.isNotEmpty) {
+      // 先取首行、再取首句
+      final firstLine = widget.record.text.split('\n').first;
+      final firstSentence = firstLine.split('。').first;
+      final source =
+          (firstSentence.isNotEmpty ? firstSentence : widget.record.text)
+              .trim();
+
+      const maxTitleLength = 20;
+      title = source.length > maxTitleLength
+          ? source.substring(0, maxTitleLength)
+          : source;
+    } else {
+      title = '无标题';
+    }
 
     final summary = widget.record.text.length > 40
         ? '${widget.record.text.substring(0, 40)}...'
@@ -98,14 +107,16 @@ class _RecordCardState extends State<RecordCard> {
                 mainAxisAlignment: MainAxisAlignment.spaceBetween,
                 children: [
                   Text(
-                    format_utils.DateTimeUtils.formatDateTime(widget.record.createdAt),
+                    format_utils.DateTimeUtils.formatDateTime(
+                        widget.record.createdAt),
                     style: Theme.of(context)
                         .textTheme
                         .bodySmall
                         ?.copyWith(color: AppTheme.darkGray),
                   ),
                   Text(
-                    format_utils.AudioUtils.formatDuration(widget.record.duration),
+                    format_utils.AudioUtils.formatDuration(
+                        widget.record.duration),
                     style: Theme.of(context)
                         .textTheme
                         .bodySmall

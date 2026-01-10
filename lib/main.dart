@@ -9,10 +9,11 @@ void main() async {
   WidgetsFlutterBinding.ensureInitialized();
   final recordService = RecordService();
 
-  // 初始化百度语音服务
+  // 初始化百度语音服务（默认为自动检测中英混合）
   await recordService.initialize(
     apiKey: 'FL4yBBOfRzEc9iGjlyRtFvVe',
     secretKey: 'ScvfWZBWx8oOlRWmlGQvNMhiG0xpFjcC',
+    language: 'auto', // 支持: 'zh_CN' (汉语), 'en_US' (英语), 'auto' (自动检测)
   );
 
   // 请求麦克风权限

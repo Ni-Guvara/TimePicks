@@ -24,14 +24,25 @@ class RecordService {
   Future<void> initialize({
     String? apiKey,
     String? secretKey,
+    String language = 'auto',
   }) async {
     if (apiKey != null && secretKey != null) {
       await _baiduSpeechService.initialize(
         apiKey: apiKey,
         secretKey: secretKey,
+        language: language,
       );
     }
   }
+
+  /// 设置语音识别语言
+  void setRecognitionLanguage(String language) {
+    _baiduSpeechService.setLanguage(language);
+    debugPrint('[RecordService] 语言已切换为: $language');
+  }
+
+  /// 获取当前语音识别语言
+  String get recognitionLanguage => _baiduSpeechService.currentLanguage;
 
   /// 开始录音
   Future<bool> startRecording() async {

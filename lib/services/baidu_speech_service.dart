@@ -22,19 +22,51 @@ class BaiduSpeechService {
   bool _isListening = false;
   late Completer<String> _recognitionCompleter;
 
+  // 语言配置
+  String _language = 'zh_CN'; // 'zh_CN' | 'en_US' | 'auto'
+
   bool get isListening => _isListening;
   bool get isInitialized => _isInitialized;
+  String get currentLanguage => _language;
+
+  /// 设置语言
+  /// 支持: 'zh_CN' (汉语), 'en_US' (英语), 'auto' (自动检测中英混合)
+  void setLanguage(String language) {
+    if (['zh_CN', 'en_US', 'auto'].contains(language)) {
+      _language = language;
+      debugPrint('[BaiduSTT] 语言已切换为: $_language');
+    } else {
+      debugPrint('[BaiduSTT] ⚠️ 不支持的语言: $language，保持当前语言: $_language');
+    }
+  }
+
+  /// 获取Baidu dev_pid (语言参数)
+  int _getDevPid() {
+    switch (_language) {
+      case 'zh_CN':
+        return 1537; // 搜索模型-汉语
+      case 'en_US':
+        return 1536; // 短语音 - 普通话 + 英文混合
+      case 'auto':
+        return 1536; // 自动检测 - 普通话 + 英文混合
+      default:
+        return 1537;
+    }
+  }
 
   /// 初始化百度语音服务
   /// 需要用户提供百度API的密钥
+  /// 可选参数 [language] 指定识别语言: 'zh_CN' | 'en_US' | 'auto'
   Future<bool> initialize({
     required String apiKey,
     required String secretKey,
+    String language = 'auto',
   }) async {
     try {
       debugPrint('[BaiduSTT] 初始化百度语音识别服务...');
       _apiKey = apiKey;
       _secretKey = secretKey;
+      setLanguage(language);
 
       // 获取访问令牌
       final tokenSuccess = await _getAccessToken();
@@ -44,7 +76,7 @@ class BaiduSpeechService {
       }
 
       _isInitialized = true;
-      debugPrint('[BaiduSTT] 初始化完成');
+      debugPrint('[BaiduSTT] 初始化完成 (语言: $_language)');
       return true;
     } catch (e) {
       debugPrint('[BaiduSTT] 初始化异常: $e');
@@ -188,13 +220,14 @@ class BaiduSpeechService {
       debugPrint('[BaiduSTT] 调用百度语音API...');
       debugPrint('[BaiduSTT] 音频数据长度: ${audioBase64.length} 字符 (Base64)');
       debugPrint('[BaiduSTT] 原始文件大小: $originalFileSize 字节');
+      debugPrint('[BaiduSTT] 当前语言设置: $_language');
 
       final url = Uri.parse(
         'https://vop.baidu.com/server_api',
       );
 
       debugPrint(
-          '[BaiduSTT] 请求负载: 格式=m4a, 采样率=16000Hz, 声道=1(单声道), 语言=中文(dev_pid=1537)');
+          '[BaiduSTT] 请求配置: 格式=m4a, 采样率=16000Hz, 声道=1(单声道), dev_pid=${_getDevPid()}');
       debugPrint('[BaiduSTT] 访问令牌: ${_accessToken.isNotEmpty ? '已设置' : '未设置'}');
 
       // 构建请求体 - 使用JSON格式而不是form-urlencoded
@@ -202,7 +235,7 @@ class BaiduSpeechService {
         'format': 'm4a',
         'rate': 16000,
         'channel': 1, // 单声道
-        'dev_pid': 1537,
+        'dev_pid': _getDevPid(), // 根据语言设置动态选择
         'speech': audioBase64,
         'len': originalFileSize,
         'cuid': 'flutter_app',
@@ -210,10 +243,11 @@ class BaiduSpeechService {
       };
 
       final jsonString = jsonEncode(requestBody);
-      final jsonPreview = jsonString.length > 200 
-          ? '${jsonString.substring(0, 200)}...' 
+      final jsonPreview = jsonString.length > 200
+          ? '${jsonString.substring(0, 200)}...'
           : jsonString;
       debugPrint('[BaiduSTT] 请求体JSON: $jsonPreview');
+      debugPrint('[BaiduSTT] 当前语言: $_language (dev_pid: ${_getDevPid()})');
 
       final response = await http
           .post(
@@ -241,8 +275,12 @@ class BaiduSpeechService {
         debugPrint('[BaiduSTT] 错误信息: ${data['err_msg']}');
 
         if (data['err_no'] == 0 && data['result'] != null) {
-          final text = data['result'][0];
-          debugPrint('[BaiduSTT] ✅ API返回结果: $text');
+          var text = data['result'][0];
+          debugPrint('[BaiduSTT] ✅ API返回结果 (原始): $text');
+
+          // 后处理结果
+          text = _postProcessResult(text);
+          debugPrint('[BaiduSTT] ✅ API返回结果 (处理后): $text');
           debugPrint('[BaiduSTT] ============ API调用成功 ============');
           return text;
         } else {
@@ -263,6 +301,44 @@ class BaiduSpeechService {
       debugPrint('[BaiduSTT] ============ API调用失败 ============');
       return '';
     }
+  }
+
+  /// 修复英文文本单词间隔问题
+  /// 百度STT在某些情况下（特别是英文模式）可能返回没有空格的单词
+  /// 使用正则表达式在大小写转换处自动添加空格
+  String _fixEnglishSpacing(String text) {
+    // 模式1: 小写后面跟大写 (camelCase) -> 转换为带空格
+    String result = text.replaceAllMapped(
+      RegExp(r'([a-z])([A-Z])'),
+      (match) => '${match.group(1)} ${match.group(2)}',
+    );
+
+    // 模式2: 在某些特殊情况下，检查是否是常见英文单词粘连
+    // 如果整个字符串是小写且长度较长且没有空格，可能需要分词
+    if (result == result.toLowerCase() &&
+        !result.contains(' ') &&
+        result.length > 10) {
+      debugPrint('[BaiduSTT] ⚠️ 检测到可能的无间隔英文文本: $result');
+      // 这种情况下，标记一个警告但不做自动分词（可能需要更复杂的NLP）
+    }
+
+    if (result != text) {
+      debugPrint('[BaiduSTT] 修复英文间隔: "$text" -> "$result"');
+    }
+    return result;
+  }
+
+  /// 后处理识别结果
+  /// 根据语言类型应用相应的修复
+  String _postProcessResult(String text) {
+    if (text.isEmpty) return text;
+
+    // 对英文或混合模式应用间隔修复
+    if (_language == 'en_US' || _language == 'auto') {
+      text = _fixEnglishSpacing(text);
+    }
+
+    return text.trim();
   }
 
   /// 启动监听（与旧API兼容）

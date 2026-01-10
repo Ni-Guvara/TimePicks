@@ -24,18 +24,45 @@ class DatabaseService {
 
     return openDatabase(
       path,
-      version: 1,
+      version: 4,
       onCreate: (db, version) async {
         await db.execute('''
           CREATE TABLE records (
             id TEXT PRIMARY KEY,
+            title TEXT,
             text TEXT NOT NULL,
             audioPath TEXT,
             createdAt INTEGER NOT NULL,
             updatedAt INTEGER,
-            duration REAL NOT NULL
+            duration REAL NOT NULL,
+            tags TEXT,
+            isFavorite INTEGER DEFAULT 0
           )
         ''');
+      },
+      onUpgrade: (db, oldVersion, newVersion) async {
+        if (oldVersion < 2) {
+          // 添加 title 列
+          await db.execute('''
+            ALTER TABLE records ADD COLUMN title TEXT
+          ''');
+        }
+        if (oldVersion < 3) {
+          // 添加 tags 列
+          await db.execute('''
+            ALTER TABLE records ADD COLUMN tags TEXT
+          ''');
+        }
+        if (oldVersion < 4) {
+          // 添加 isFavorite 列
+          await db.execute('''
+            ALTER TABLE records ADD COLUMN isFavorite INTEGER DEFAULT 0
+          ''');
+          // 显式更新所有现有记录的 isFavorite 为 0
+          await db.execute('''
+            UPDATE records SET isFavorite = 0 WHERE isFavorite IS NULL
+          ''');
+        }
       },
     );
   }
@@ -53,10 +80,14 @@ class DatabaseService {
   // 查询所有记录（按创建时间倒序）
   Future<List<RecordModel>> getAllRecords() async {
     final db = await database;
-    final maps = await db.query(
-      'records',
-      orderBy: 'createdAt DESC',
-    );
+    // 使用 COALESCE 确保 isFavorite 总是有值（NULL 转为 0）
+    final maps = await db.rawQuery('''
+      SELECT 
+        id, title, text, audioPath, createdAt, updatedAt, duration, tags,
+        COALESCE(isFavorite, 0) as isFavorite
+      FROM records
+      ORDER BY createdAt DESC
+      ''');
     return [for (final map in maps) RecordModel.fromMap(map)];
   }
 

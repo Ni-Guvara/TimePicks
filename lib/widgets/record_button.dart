@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import '../theme/app_theme.dart';
 
 class RecordButton extends StatefulWidget {
@@ -66,12 +67,6 @@ class _RecordButtonState extends State<RecordButton>
       scale: _scaleAnimation,
       child: GestureDetector(
         onTap: widget.onPressed,
-        onLongPressStart: (_) {
-          widget.onLongPressStart?.call();
-        },
-        onLongPressEnd: (_) {
-          widget.onLongPressEnd?.call();
-        },
         child: Container(
           width: widget.size,
           height: widget.size,
